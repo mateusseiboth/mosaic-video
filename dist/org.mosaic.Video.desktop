@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Vídeos
+Name[en]=Video
+Comment=Assistir aos seus vídeos
+Exec=mosaic-video %f
+Icon=/usr/share/mosaic/qml/Mosaic/Controls/icons/video.svg
+Categories=AudioVideo;Video;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/3gpp;

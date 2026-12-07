@@ -1,0 +1,154 @@
+import QtQuick
+import QtMultimedia
+import Mosaic.Controls
+
+// Full-screen player. A tap shows the controls (title, seek bar with times,
+// back 10 s, play/pause, forward 10 s); they hide again after a few seconds
+// of playback. Works in portrait and landscape.
+Page {
+    id: player
+    property url source
+    property string title
+    property bool controls: true
+
+    function showControls() { controls = true; hide.restart() }
+    function clock(ms) {
+        const s = Math.max(0, Math.floor(ms / 1000))
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60
+        const two = n => (n < 10 ? "0" : "") + n
+        return (h ? h + ":" + two(m) : m) + ":" + two(sec)
+    }
+    function seek(delta) { media.position = Math.max(0, Math.min(media.duration, media.position + delta)); showControls() }
+
+    Rectangle { anchors.fill: parent; color: "black" }
+
+    MediaPlayer {
+        id: media
+        source: player.source
+        videoOutput: video
+        audioOutput: AudioOutput {}
+        Component.onCompleted: play()
+        onPlaybackStateChanged: if (playbackState !== MediaPlayer.PlayingState) player.controls = true
+    }
+
+    VideoOutput {
+        id: video
+        anchors.fill: parent
+        fillMode: VideoOutput.PreserveAspectFit
+    }
+
+    TapHandler {
+        onTapped: player.controls ? (player.controls = false) : player.showControls()
+        onDoubleTapped: (e) => player.seek(e.position.x < player.width / 2 ? -10000 : 10000)
+    }
+
+    Timer {
+        id: hide
+        interval: 3500
+        running: player.controls && media.playbackState === MediaPlayer.PlayingState
+        onTriggered: player.controls = false
+    }
+
+    Item {
+        anchors.fill: parent
+        visible: opacity > 0
+        opacity: player.controls ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.durationFast } }
+
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: 72
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#cc000000" }
+                GradientStop { position: 1; color: "transparent" }
+            }
+        }
+        Label {
+            x: Theme.pageMargin
+            y: Theme.margin * 2
+            width: parent.width - Theme.pageMargin * 2
+            text: player.title
+            textStyle: "mediumLarge"
+            wrapMode: Text.NoWrap
+            elide: Text.ElideRight
+        }
+
+        Rectangle {
+            id: bottom
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: buttons.height + seekBar.height + 48
+            color: "#cc1f1f1f"
+
+            Slider {
+                id: seekBar
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.pageMargin }
+                anchors.topMargin: Theme.margin
+                from: 0
+                to: Math.max(1, media.duration)
+                value: media.position
+                onMoved: { media.position = value; player.showControls() }
+            }
+            Text {
+                anchors.left: seekBar.left
+                anchors.top: seekBar.bottom
+                text: player.clock(media.position)
+                color: Theme.foreground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+            }
+            Text {
+                anchors.right: seekBar.right
+                anchors.top: seekBar.bottom
+                text: player.clock(media.duration)
+                color: Theme.subtle
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+            }
+            Row {
+                id: buttons
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.margin * 1.5
+                spacing: Theme.pageMargin * 1.5
+                Repeater {
+                    model: [
+                        ["previous", () => player.seek(-10000)],
+                        [media.playbackState === MediaPlayer.PlayingState ? "pause" : "play",
+                         () => { media.playbackState === MediaPlayer.PlayingState ? media.pause() : media.play(); player.showControls() }],
+                        ["next", () => player.seek(10000)],
+                    ]
+                    delegate: Tilt {
+                        id: b
+                        required property var modelData
+                        required property int index
+                        readonly property real size: index === 1 ? 64 : 48
+                        width: size; height: size
+                        onClicked: b.modelData[1]()
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: b.pressed ? Theme.foreground : "transparent"
+                            border.color: Theme.foreground
+                            border.width: 2
+                        }
+                        Icon { anchors.centerIn: parent; name: b.modelData[0]; size: b.size * 0.45 }
+                    }
+                }
+            }
+        }
+    }
+
+    Text {
+        visible: media.error !== MediaPlayer.NoError
+        anchors.centerIn: parent
+        width: parent.width - Theme.pageMargin * 2
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        text: "Não foi possível reproduzir este vídeo.\n" + media.errorString
+        color: Theme.foreground
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontNormal
+    }
+
+    Component.onDestruction: media.stop()
+}
