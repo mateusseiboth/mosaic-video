@@ -9,7 +9,7 @@ Window {
     height: 960
     visible: true
     visibility: Qt.platform.pluginName === "eglfs" ? Window.FullScreen : Window.Windowed
-    color: "black"
+    color: Theme.background
     title: "Vídeos"
 
     VideoLibrary { id: library }

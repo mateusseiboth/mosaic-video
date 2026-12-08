@@ -10,6 +10,9 @@ Page {
     property url source
     property string title
     property bool controls: true
+    // O player é sempre escuro, como no telefone: os controles ficam
+    // brancos nos dois temas.
+    readonly property color ink: "#ffffff"
 
     function showControls() { controls = true; hide.restart() }
     function clock(ms) {
@@ -69,6 +72,7 @@ Page {
             width: parent.width - Theme.pageMargin * 2
             text: player.title
             textStyle: "mediumLarge"
+            color: player.ink
             wrapMode: Text.NoWrap
             elide: Text.ElideRight
         }
@@ -86,13 +90,16 @@ Page {
                 from: 0
                 to: Math.max(1, media.duration)
                 value: media.position
+                // Marcador branco no trilho escuro: o player é escuro nos dois temas.
+                thumbColor: player.ink
+                trackColor: "#333333"
                 onMoved: { media.position = value; player.showControls() }
             }
             Text {
                 anchors.left: seekBar.left
                 anchors.top: seekBar.bottom
                 text: player.clock(media.position)
-                color: Theme.foreground
+                color: player.ink
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
             }
@@ -100,7 +107,7 @@ Page {
                 anchors.right: seekBar.right
                 anchors.top: seekBar.bottom
                 text: player.clock(media.duration)
-                color: Theme.subtle
+                color: "#99ffffff"
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
             }
@@ -127,11 +134,11 @@ Page {
                         Rectangle {
                             anchors.fill: parent
                             radius: width / 2
-                            color: b.pressed ? Theme.foreground : "transparent"
-                            border.color: Theme.foreground
+                            color: b.pressed ? player.ink : "transparent"
+                            border.color: player.ink
                             border.width: 2
                         }
-                        Icon { anchors.centerIn: parent; name: b.modelData[0]; size: b.size * 0.45 }
+                        Icon { anchors.centerIn: parent; name: b.modelData[0]; size: b.size * 0.45; color: b.pressed ? "#000000" : player.ink }
                     }
                 }
             }
@@ -145,7 +152,7 @@ Page {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         text: "Não foi possível reproduzir este vídeo.\n" + media.errorString
-        color: Theme.foreground
+        color: player.ink
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontNormal
     }
