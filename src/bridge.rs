@@ -27,6 +27,22 @@ pub mod qobject {
 
     impl cxx_qt::Threading for VideoLibrary {}
     impl cxx_qt::Initialize for VideoLibrary {}
+
+    #[auto_cxx_name]
+    extern "RustQt" {
+        /// Legendas de um arquivo .srt/.vtt ao lado do vídeo.
+        #[qobject]
+        #[qml_element]
+        #[qproperty(bool, has_file)]
+        type Captions = super::CaptionsRust;
+
+        /// Lê a legenda do vídeo em `url` (file://…).
+        #[qinvokable]
+        fn load(self: Pin<&mut Captions>, url: &QString);
+        /// O texto na tela em `ms` ("" entre as falas).
+        #[qinvokable]
+        fn text_at(self: &Captions, ms: i64) -> QString;
+    }
 }
 
 use core::pin::Pin;
@@ -34,7 +50,29 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 
+use crate::captions::{self, Cue};
 use crate::library::{self, Video};
+
+#[derive(Default)]
+pub struct CaptionsRust {
+    has_file: bool,
+    cues: Vec<Cue>,
+}
+
+impl qobject::Captions {
+    fn load(mut self: Pin<&mut Self>, url: &QString) {
+        let url = url.to_string();
+        let path = url.strip_prefix("file://").unwrap_or(&url);
+        let cues = captions::load_for(std::path::Path::new(path));
+        let has_file = !cues.is_empty();
+        self.as_mut().rust_mut().cues = cues;
+        self.as_mut().set_has_file(has_file);
+    }
+
+    fn text_at(&self, ms: i64) -> QString {
+        QString::from(captions::text_at(&self.cues, ms))
+    }
+}
 
 #[derive(Default)]
 pub struct VideoLibraryRust {

@@ -45,6 +45,8 @@ Window {
                 () => {}, () => {},
                 () => { stack.currentItem.showControls() },
                 () => save("player"),
+                () => { stack.currentItem.controls = false },
+                () => save("player-captions"),
             ]
             if (step < steps.length) steps[step]()
             else Qt.quit()
