@@ -1,5 +1,7 @@
 import QtQuick
 import QtMultimedia
+import QtCore
+import Mosaic.Video
 import Mosaic.Controls
 
 // Full-screen player. A tap shows the controls (title, seek bar with times,
@@ -38,6 +40,72 @@ Page {
         id: video
         anchors.fill: parent
         fillMode: VideoOutput.PreserveAspectFit
+    }
+
+    // Legendas ocultas (Configurações > Facilidade de acesso, shell.ini
+    // captions, captions_size, captions_background): um .srt/.vtt ao lado do
+    // vídeo, ou a primeira faixa de legendas do próprio vídeo.
+    QtObject {
+        id: captionPrefs
+        property bool on: true
+        property int size: 100
+        property bool background: true
+        function read() {
+            const x = new XMLHttpRequest()
+            try {
+                x.open("GET", StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/mosaic/shell.ini", false)
+                x.send()
+            } catch (e) { return }
+            const text = x.responseText || ""
+            const value = (key, fallback) => { const m = new RegExp("^" + key + "=(.*)$", "m").exec(text); return m ? m[1].trim() : fallback }
+            on = value("captions", "true") === "true"
+            size = Math.max(100, Math.min(200, parseInt(value("captions_size", "100")) || 100))
+            background = value("captions_background", "true") === "true"
+        }
+        Component.onCompleted: read()
+    }
+    Captions { id: captions }
+    Connections {
+        target: player
+        function onSourceChanged() { captions.load(decodeURIComponent(String(player.source))) }
+    }
+    Component.onCompleted: captions.load(decodeURIComponent(String(player.source)))
+    Binding {
+        target: media
+        property: "activeSubtitleTrack"
+        value: captionPrefs.on && !captions.hasFile && media.subtitleTracks.length > 0 ? 0 : -1
+    }
+
+    Item {
+        id: captionArea
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: player.controls ? 150 : 40
+        height: captionText.implicitHeight + 8
+        visible: captionPrefs.on && captions.hasFile && captionText.text.length > 0
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.durationFast } }
+
+        Rectangle {
+            anchors.centerIn: captionText
+            width: captionText.paintedWidth + 16
+            height: captionText.paintedHeight + 6
+            color: "#bf000000"
+            visible: captionPrefs.background
+        }
+        Text {
+            id: captionText
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - Theme.pageMargin * 2
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            text: captions.hasFile ? captions.textAt(media.position) : ""
+            color: "#ffffff"
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontNormal * captionPrefs.size / 100
+            style: captionPrefs.background ? Text.Normal : Text.Outline
+            styleColor: "#000000"
+        }
     }
 
     TapHandler {

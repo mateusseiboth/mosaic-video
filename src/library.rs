@@ -131,6 +131,12 @@ pub fn make_thumb(v: &Video) -> Option<String> {
 /// Demo clips: short ffmpeg test patterns (when ffmpeg exists).
 pub fn make_demo() {
     let root = root();
+    // A subtitle for the first clip (Configurações > Legendas ocultas).
+    let subtitle = root.join("Férias na praia.srt");
+    if !subtitle.exists() {
+        let _ = fs::create_dir_all(&root);
+        let _ = fs::write(&subtitle, "1\n00:00:00,000 --> 00:00:12,000\nQue dia lindo na praia!\n");
+    }
     if root.join(".made").exists() {
         return;
     }
